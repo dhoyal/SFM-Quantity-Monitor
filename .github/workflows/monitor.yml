@@ -1,4 +1,4 @@
-name: Monitor SFM 1st Half
+name: Monitor SFM Race Quantities
 
 on:
   schedule:
