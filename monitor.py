@@ -1,18 +1,27 @@
 #!/usr/bin/env python3
-"""Alert when "Qty remaining at this price" on the SF Marathon 1st Half page
-drops to 1 (or lower) or disappears. Also alerts if the race price changes
-(i.e. the tier rolled over to the next price)."""
+"""Monitor several SF Marathon race pages. For each page, alert when
+"Qty remaining at this price" drops to 1 (or lower) or disappears, and when
+the race price changes (the tier rolled over to the next price)."""
 
 import html
 import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 import requests
 
-URL = "https://www.thesfmarathon.com/1st-half-marathon/"
+PAGES = [
+    {"name": "Full Marathon", "url": "https://www.thesfmarathon.com/full-marathon/"},
+    {"name": "1st Half", "url": "https://www.thesfmarathon.com/1st-half-marathon/"},
+    {"name": "2nd Half", "url": "https://www.thesfmarathon.com/2nd-half-marathon/"},
+    {"name": "10K", "url": "https://www.thesfmarathon.com/10k/"},
+    {"name": "Saturday 5K", "url": "https://www.thesfmarathon.com/saturday-5k/"},
+    {"name": "Sunday 5K", "url": "https://www.thesfmarathon.com/sunday-5k/"},
+]
+
 LOW_THRESHOLD = 1  # alert when qty <= this
 STATE_FILE = Path(__file__).with_name("state.json")
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC")
@@ -32,7 +41,7 @@ def page_text(raw_html: str) -> str:
 def evaluate(text: str) -> dict:
     """Return {'qty', 'price', 'low', 'reason'}. Raises if the page looks wrong,
     so a blocked or broken page is never mistaken for 'the text disappeared'."""
-    if "1st Half Marathon" not in text or "Register Now" not in text:
+    if "The San Francisco Marathon" not in text or "Register Now" not in text:
         raise RuntimeError("Page did not load as expected (blocked or changed?)")
 
     qty_match = QTY_RE.search(text)
@@ -50,7 +59,47 @@ def evaluate(text: str) -> dict:
     return {"qty": qty, "price": price, "low": False, "reason": ""}
 
 
-def notify(title: str, message: str) -> None:
+def process_page(page: dict, old: dict, raw_html: str):
+    """Compare a page against its saved state. Returns (new_state, alerts)
+    where alerts is a list of (title, message) tuples."""
+    info = evaluate(page_text(raw_html))
+    name, url = page["name"], page["url"]
+    alerts = []
+
+    # Every page is expected to show the quantity line, so a missing line counts
+    # as "disappeared" even on the very first check.
+    low = info["low"]
+
+    if low and not old.get("low"):
+        alerts.append((f"SFM {name}: spots almost gone", f"{info['reason']}. {url}"))
+
+    old_price = old.get("price")
+    if info["price"] and old_price and info["price"] != old_price:
+        alerts.append((f"SFM {name}: price changed",
+                       f"Race price went from ${old_price} to ${info['price']}. {url}"))
+
+    new_state = {"low": low, "price": info["price"]}
+    return new_state, alerts, info
+
+
+def fetch(url: str) -> str:
+    last_err = None
+    for attempt in range(3):
+        try:
+            resp = requests.get(
+                url,
+                headers={"User-Agent": "Mozilla/5.0 (personal page monitor)"},
+                timeout=30,
+            )
+            resp.raise_for_status()
+            return resp.text
+        except requests.RequestException as err:
+            last_err = err
+            time.sleep(3)
+    raise last_err
+
+
+def notify(title: str, message: str, click_url: str) -> None:
     print(f"ALERT: {title} - {message}")
     if not NTFY_TOPIC:
         print("(NTFY_TOPIC not set; skipping push notification)")
@@ -58,34 +107,54 @@ def notify(title: str, message: str) -> None:
     requests.post(
         f"https://ntfy.sh/{NTFY_TOPIC}",
         data=message.encode("utf-8"),
-        headers={"Title": title, "Priority": "urgent", "Click": URL, "Tags": "running"},
+        headers={"Title": title, "Priority": "urgent", "Click": click_url, "Tags": "running"},
         timeout=30,
     ).raise_for_status()
 
 
+def load_state() -> dict:
+    if not STATE_FILE.exists():
+        return {"pages": {}}
+    state = json.loads(STATE_FILE.read_text())
+    if "pages" not in state:
+        # Migrate the old single-page format (it tracked the 1st Half page).
+        state = {"pages": {"1st Half": {"low": state.get("low", False),
+                                        "price": state.get("price")}}}
+    return state
+
+
 def main() -> int:
-    resp = requests.get(
-        URL,
-        headers={"User-Agent": "Mozilla/5.0 (personal page monitor)"},
-        timeout=30,
-    )
-    resp.raise_for_status()
-    info = evaluate(page_text(resp.text))
-    print(f"qty={info['qty']} price={info['price']} low={info['low']}")
+    state = load_state()
+    errors = []
 
-    state = json.loads(STATE_FILE.read_text()) if STATE_FILE.exists() else {}
+    for i, page in enumerate(PAGES):
+        if i:
+            time.sleep(1)
+        name = page["name"]
+        try:
+            new_state, alerts, info = process_page(
+                page, state["pages"].get(name, {}), fetch(page["url"]))
+        except Exception as err:  # one bad page must not stop the others
+            print(f"[{name}] ERROR: {err}")
+            errors.append(name)
+            continue
 
-    # Alert once when entering the low/missing condition, not on every check.
-    if info["low"] and not state.get("low"):
-        notify("SF Half Marathon: spots almost gone", f"{info['reason']}. {URL}")
+        print(f"[{name}] qty={info['qty']} price={info['price']} low={new_state['low']}")
+        for title, message in alerts:
+            try:
+                notify(title, message, page["url"])
+            except Exception as err:
+                print(f"[{name}] notification failed: {err}")
+                errors.append(name)
+                new_state = dict(state["pages"].get(name, {}), **{
+                    k: v for k, v in new_state.items() if k != "low"})  # retry alert next run
+        state["pages"][name] = new_state
 
-    # Tier rollover: price changed since last check.
-    old_price = state.get("price")
-    if info["price"] and old_price and info["price"] != old_price:
-        notify("SF Half Marathon: price changed",
-               f"Race price went from ${old_price} to ${info['price']}. {URL}")
+    STATE_FILE.write_text(json.dumps(state, indent=2, sort_keys=True))
 
-    STATE_FILE.write_text(json.dumps({"low": info["low"], "price": info["price"]}))
+    if errors:
+        print(f"Problems with: {', '.join(sorted(set(errors)))}")
+        return 1
     return 0
 
 
