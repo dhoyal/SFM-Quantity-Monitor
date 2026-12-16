@@ -13,7 +13,7 @@
       "price": "208"
     },
     "Full Marathon": {
-      "low": false,
+      "low": true,
       "price": "414"
     },
     "Saturday 5K": {
