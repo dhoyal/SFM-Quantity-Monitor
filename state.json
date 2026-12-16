@@ -17,7 +17,7 @@
       "price": "414"
     },
     "Saturday 5K": {
-      "low": false,
+      "low": true,
       "price": "67"
     },
     "Sunday 5K": {
