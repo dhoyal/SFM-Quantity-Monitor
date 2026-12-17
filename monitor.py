@@ -82,10 +82,10 @@ def process_page(page: dict, old: dict, raw_html: str):
     if low and not old.get("low"):
         alerts.append((f"SFM {name}: spots almost gone", f"{info['reason']}. {url}"))
 
-    old_price = old.get("price")
-    if info["price"] and old_price and info["price"] != old_price:
-        alerts.append((f"SFM {name}: price changed",
-                       f"Race price went from ${old_price} to ${info['price']}. {url}"))
+    # old_price = old.get("price")
+    # if info["price"] and old_price and info["price"] != old_price:
+    #     alerts.append((f"SFM {name}: price changed",
+    #                    f"Race price went from ${old_price} to ${info['price']}. {url}"))
 
     new_state = {"low": low, "price": info["price"]}
     return new_state, alerts, info
