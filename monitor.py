@@ -9,7 +9,9 @@ import os
 import re
 import sys
 import time
+from datetime import datetime, time as dtime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -23,6 +25,13 @@ PAGES = [
 ]
 
 LOW_THRESHOLD = 1  # alert when qty <= this
+
+# Only check during this window (Pacific time, daylight saving handled automatically).
+# Nothing runs overnight, so a change that happens then is caught by the first
+# check of the morning and alerts as soon as the window opens.
+TIMEZONE = ZoneInfo("America/Los_Angeles")
+WINDOW_START = dtime(6, 0)
+WINDOW_END = dtime(22, 30)
 STATE_FILE = Path(__file__).with_name("state.json")
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC")
 
@@ -123,7 +132,17 @@ def load_state() -> dict:
     return state
 
 
+def in_window(now=None) -> bool:
+    now = now or datetime.now(TIMEZONE)
+    return WINDOW_START <= now.timetz().replace(tzinfo=None) <= WINDOW_END
+
+
 def main() -> int:
+    # Manual runs from the Actions tab ignore the window so you can test any time.
+    if not in_window() and os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+        print("Outside the 6:00 AM-10:30 PM Pacific window; skipping.")
+        return 0
+
     state = load_state()
     errors = []
 
