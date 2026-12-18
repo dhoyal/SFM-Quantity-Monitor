@@ -6,7 +6,7 @@
     },
     "1st Half": {
       "low": false,
-      "price": "296"
+      "price": "297"
     },
     "2nd Half": {
       "low": false,
@@ -21,7 +21,7 @@
       "price": "68"
     },
     "Sunday 5K": {
-      "low": false,
+      "low": true,
       "price": "62"
     }
   }
