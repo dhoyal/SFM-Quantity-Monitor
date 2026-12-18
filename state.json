@@ -21,8 +21,8 @@
       "price": "68"
     },
     "Sunday 5K": {
-      "low": true,
-      "price": "62"
+      "low": false,
+      "price": "63"
     }
   }
 }
