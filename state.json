@@ -1,8 +1,8 @@
 {
   "pages": {
     "10K": {
-      "low": true,
-      "price": null
+      "low": false,
+      "price": "90.5"
     },
     "1st Half": {
       "low": false,
@@ -21,8 +21,8 @@
       "price": "68"
     },
     "Sunday 5K": {
-      "low": true,
-      "price": null
+      "low": false,
+      "price": "63"
     }
   }
 }
