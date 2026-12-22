@@ -1,8 +1,8 @@
 {
   "pages": {
     "10K": {
-      "low": false,
-      "price": "90.25"
+      "low": true,
+      "price": null
     },
     "1st Half": {
       "low": false,
@@ -10,7 +10,7 @@
     },
     "2nd Half": {
       "low": false,
-      "price": "208.5"
+      "price": "208.75"
     },
     "Full Marathon": {
       "low": false,
@@ -21,8 +21,8 @@
       "price": "68"
     },
     "Sunday 5K": {
-      "low": false,
-      "price": "63"
+      "low": true,
+      "price": null
     }
   }
 }
