@@ -1,7 +1,7 @@
 {
   "pages": {
     "10K": {
-      "low": false,
+      "low": true,
       "price": "90.5"
     },
     "1st Half": {
@@ -9,8 +9,8 @@
       "price": "298"
     },
     "2nd Half": {
-      "low": true,
-      "price": "209.25"
+      "low": false,
+      "price": "209.5"
     },
     "Full Marathon": {
       "low": false,
