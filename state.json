@@ -9,7 +9,7 @@
       "price": "298"
     },
     "2nd Half": {
-      "low": true,
+      "low": false,
       "price": "209.75"
     },
     "Full Marathon": {
