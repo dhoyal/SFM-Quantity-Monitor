@@ -1,16 +1,16 @@
 {
   "pages": {
     "10K": {
-      "low": false,
+      "low": true,
       "price": "91"
     },
     "1st Half": {
-      "low": true,
-      "price": "298"
+      "low": false,
+      "price": "298.5"
     },
     "2nd Half": {
-      "low": true,
-      "price": "209.75"
+      "low": false,
+      "price": "210"
     },
     "Full Marathon": {
       "low": false,
