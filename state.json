@@ -9,11 +9,11 @@
       "price": "298.5"
     },
     "2nd Half": {
-      "low": false,
-      "price": "210"
+      "low": true,
+      "price": null
     },
     "Full Marathon": {
-      "low": false,
+      "low": true,
       "price": "433"
     },
     "Saturday 5K": {
@@ -21,7 +21,7 @@
       "price": "69"
     },
     "Sunday 5K": {
-      "low": false,
+      "low": true,
       "price": "63"
     }
   }
